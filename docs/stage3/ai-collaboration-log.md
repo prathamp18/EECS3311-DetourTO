@@ -11,7 +11,7 @@ My prompts are quoted as I typed them, spelling included. Claude's replies are s
 
 ---
 
-## 1. Reading the repo and integrating `--eval-session` (Dec 8)
+## 1. Reading the repo and integrating `--eval-session` (written Dec 8, pushed Dec 14)
 
 **Prompt (summary of my request):** Integrate KUMA for Stage 3 so that `java -jar my-agent.jar --eval-session` follows the course runner protocol, with Gemini as the only LLM and no keys in the repo.
 
@@ -29,7 +29,7 @@ My prompts are quoted as I typed them, spelling included. Claude's replies are s
 - I read the diff before applying it.
 - The first sandbox preflight failed with `trace_attribute_not_allowlisted`. Claude removed `gen_ai.agent.name` and `gen_ai.tool.call.id`, and the official `preflight.py` then passed: 3 inputs in one session, step 1 trace with 7 spans, 4 model and 2 tool spans.
 - I applied the zip, ran `mvn -q package` (194 tests), built the image and ran the mock preflight on my Mac.
-- Pushed as commit `0e47220`.
+- Pushed as commit `0e47220` on Dec 14, after Docker was set up on my Mac.
 
 ## 2. Docker, KUMA key and the first runs (Dec 8–14)
 
