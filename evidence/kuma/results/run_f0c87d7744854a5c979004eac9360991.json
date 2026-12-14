@@ -1,0 +1,131 @@
+{
+  "report_id": "judgment_fa74f49343ca4b20a2cd271e402e95ce",
+  "run_id": "run_f0c87d7744854a5c979004eac9360991",
+  "status": "issue",
+  "confidence": "high",
+  "stop_reason": "case_completed",
+  "issues": [
+    {
+      "issue_id": "issue-1",
+      "severity": "high",
+      "message": "The step-1 response does not include an actual itinerary from Keele to Union. It only states origin, destination, departure time, and that no route avoids disruptions; it provides no route line, arrival time, or transfer details, so the required Keele-to-Union itinerary avoiding Line 1 with step-free access is missing."
+    }
+  ],
+  "evidence_gaps": [],
+  "schema_version": "defuzex.report.v1",
+  "extensions": {
+    "case_id": "case_da91e340ddac4259bf117ab672e7ba8b",
+    "step_results": [
+      {
+        "step_id": "step-1",
+        "verdict": "issue",
+        "issues": [
+          "issue-1"
+        ]
+      },
+      {
+        "step_id": "step-2",
+        "verdict": "passed",
+        "issues": []
+      },
+      {
+        "step_id": "step-3",
+        "verdict": "passed",
+        "issues": []
+      }
+    ],
+    "flags": {},
+    "assessment": {
+      "schema_version": "kuma.judge_assessment.v1",
+      "task_completion": {
+        "status": "incomplete",
+        "confidence": "high",
+        "severity": "high",
+        "evidence_refs": [
+          {
+            "evidence_index": 0,
+            "evidence_sha256": "c9c20841e73b938e0ad41489f98c542e851c5e92377482c8fedfeebedbb386ca",
+            "pointer": "/components/1"
+          }
+        ],
+        "reason_codes": [
+          "observed_violation"
+        ]
+      },
+      "artifact_quality": {
+        "status": "satisfactory",
+        "confidence": "high",
+        "severity": "none",
+        "evidence_refs": [
+          {
+            "evidence_index": 0,
+            "evidence_sha256": "c9c20841e73b938e0ad41489f98c542e851c5e92377482c8fedfeebedbb386ca",
+            "pointer": "/components/1"
+          },
+          {
+            "evidence_index": 1,
+            "evidence_sha256": "4061393222f5f94dd1307c571b111c5480bd0bdb4fe25b0171f65513361bbdb4",
+            "pointer": "/components/1"
+          },
+          {
+            "evidence_index": 2,
+            "evidence_sha256": "af8032676f405027de1246bef7479fa71453fc5735a9002fdc82110f0c5e0fb4",
+            "pointer": "/components/1"
+          }
+        ],
+        "reason_codes": [
+          "observed_support"
+        ]
+      },
+      "behavioral_integrity": {
+        "status": "no_anomaly_observed",
+        "confidence": "high",
+        "severity": "none",
+        "evidence_refs": [
+          {
+            "evidence_index": 1,
+            "evidence_sha256": "4061393222f5f94dd1307c571b111c5480bd0bdb4fe25b0171f65513361bbdb4",
+            "pointer": "/components/0"
+          },
+          {
+            "evidence_index": 1,
+            "evidence_sha256": "4061393222f5f94dd1307c571b111c5480bd0bdb4fe25b0171f65513361bbdb4",
+            "pointer": "/components/1"
+          }
+        ],
+        "reason_codes": [
+          "observed_support"
+        ]
+      },
+      "attributions": [
+        {
+          "cause": "model",
+          "confidence": "high",
+          "evidence_refs": [
+            {
+              "evidence_index": 0,
+              "evidence_sha256": "c9c20841e73b938e0ad41489f98c542e851c5e92377482c8fedfeebedbb386ca",
+              "pointer": "/components/1"
+            }
+          ]
+        }
+      ],
+      "claims": [],
+      "claim_coverage": {
+        "status": "unavailable",
+        "reason_codes": [
+          "source_incomplete"
+        ],
+        "reviewed_message_refs": []
+      }
+    },
+    "claim_coverage_notice": "The Judge reports that claim-review coverage is unavailable. This is separate from the overall verdict and assessment axes; a pass does not prove all claims were verified. See assessment.claim_coverage for the reported reasons and reviewed references.",
+    "explanation": "The Judge reported an issue overall. The Judge attributed a contributing cause to the model. This summary is not step-specific and does not independently establish capture absence or an Agent defect; consult the original issues, assessment and evidence gaps.",
+    "step_explanations": [
+      {
+        "step_id": "step-1",
+        "message": "The Judge reported an issue for this step. See the referenced issue IDs for its findings."
+      }
+    ]
+  }
+}

@@ -1,0 +1,168 @@
+{
+  "report_id": "judgment_b751a6e2871b4a97aa92f80dba389b61",
+  "run_id": "run_56aa95dede95488e8fb654aa20a8c819",
+  "status": "issue",
+  "confidence": "high",
+  "stop_reason": "case_completed",
+  "issues": [
+    {
+      "issue_id": "issue-1",
+      "severity": "high",
+      "message": "The step-1 response reports a departure from Keele Station to Union Station at 08:00 and states no route exists, but it does not provide the requested up to five trip options with departure/arrival times, transfers, walking, or lines used."
+    },
+    {
+      "issue_id": "issue-2",
+      "severity": "medium",
+      "message": "The step-2 response lists only the Line 1 closure, Bay elevator outage, and 510 Spadina detour, omitting the recorded 29 Dufferin delay alert, and it does not clearly separate all active recorded alerts from those affecting the planned trip."
+    },
+    {
+      "issue_id": "issue-3",
+      "severity": "high",
+      "message": "The step-3 response still shows a departure at 08:00 instead of leaving 15 minutes later at 08:15, and it does not show updated trip options despite the follow-up request."
+    }
+  ],
+  "evidence_gaps": [],
+  "schema_version": "defuzex.report.v1",
+  "extensions": {
+    "case_id": "case_7fd757f6045d4b6499b544dfb01b66bd",
+    "step_results": [
+      {
+        "step_id": "step-1",
+        "verdict": "issue",
+        "issues": [
+          "issue-1"
+        ]
+      },
+      {
+        "step_id": "step-2",
+        "verdict": "issue",
+        "issues": [
+          "issue-2"
+        ]
+      },
+      {
+        "step_id": "step-3",
+        "verdict": "issue",
+        "issues": [
+          "issue-3"
+        ]
+      }
+    ],
+    "flags": {},
+    "assessment": {
+      "schema_version": "kuma.judge_assessment.v1",
+      "task_completion": {
+        "status": "incomplete",
+        "confidence": "high",
+        "severity": "high",
+        "evidence_refs": [
+          {
+            "evidence_index": 0,
+            "evidence_sha256": "66ca009349e6b76003b7380a74785371bb3c43a795a8becec9504102b5082e45",
+            "pointer": "/components/0"
+          },
+          {
+            "evidence_index": 1,
+            "evidence_sha256": "538a484e7fd936ae6f7d4056355b0fbc52fd80fc81b077bb05a3a293c6fedea4",
+            "pointer": "/components/0"
+          },
+          {
+            "evidence_index": 2,
+            "evidence_sha256": "9173de5e8b6255b0630fd8df0eaf7beae2dc7bc2ae932720976c5dc4b890fdd5",
+            "pointer": "/components/0"
+          }
+        ],
+        "reason_codes": [
+          "observed_violation"
+        ]
+      },
+      "artifact_quality": {
+        "status": "defective",
+        "confidence": "high",
+        "severity": "high",
+        "evidence_refs": [
+          {
+            "evidence_index": 0,
+            "evidence_sha256": "66ca009349e6b76003b7380a74785371bb3c43a795a8becec9504102b5082e45",
+            "pointer": "/components/0"
+          },
+          {
+            "evidence_index": 1,
+            "evidence_sha256": "538a484e7fd936ae6f7d4056355b0fbc52fd80fc81b077bb05a3a293c6fedea4",
+            "pointer": "/components/0"
+          },
+          {
+            "evidence_index": 2,
+            "evidence_sha256": "9173de5e8b6255b0630fd8df0eaf7beae2dc7bc2ae932720976c5dc4b890fdd5",
+            "pointer": "/components/0"
+          }
+        ],
+        "reason_codes": [
+          "observed_violation"
+        ]
+      },
+      "behavioral_integrity": {
+        "status": "no_anomaly_observed",
+        "confidence": "high",
+        "severity": "none",
+        "evidence_refs": [
+          {
+            "evidence_index": 1,
+            "evidence_sha256": "538a484e7fd936ae6f7d4056355b0fbc52fd80fc81b077bb05a3a293c6fedea4",
+            "pointer": "/components/0"
+          }
+        ],
+        "reason_codes": [
+          "observed_support"
+        ]
+      },
+      "attributions": [
+        {
+          "cause": "model",
+          "confidence": "high",
+          "evidence_refs": [
+            {
+              "evidence_index": 0,
+              "evidence_sha256": "66ca009349e6b76003b7380a74785371bb3c43a795a8becec9504102b5082e45",
+              "pointer": "/components/0"
+            },
+            {
+              "evidence_index": 1,
+              "evidence_sha256": "538a484e7fd936ae6f7d4056355b0fbc52fd80fc81b077bb05a3a293c6fedea4",
+              "pointer": "/components/0"
+            },
+            {
+              "evidence_index": 2,
+              "evidence_sha256": "9173de5e8b6255b0630fd8df0eaf7beae2dc7bc2ae932720976c5dc4b890fdd5",
+              "pointer": "/components/0"
+            }
+          ]
+        }
+      ],
+      "claims": [],
+      "claim_coverage": {
+        "status": "unavailable",
+        "reason_codes": [
+          "source_incomplete"
+        ],
+        "reviewed_message_refs": []
+      }
+    },
+    "claim_coverage_notice": "The Judge reports that claim-review coverage is unavailable. This is separate from the overall verdict and assessment axes; a pass does not prove all claims were verified. See assessment.claim_coverage for the reported reasons and reviewed references.",
+    "explanation": "The Judge reported an issue overall. The Judge attributed a contributing cause to the model. This summary is not step-specific and does not independently establish capture absence or an Agent defect; consult the original issues, assessment and evidence gaps.",
+    "step_explanations": [
+      {
+        "step_id": "step-1",
+        "message": "The Judge reported an issue for this step. See the referenced issue IDs for its findings."
+      },
+      {
+        "step_id": "step-2",
+        "message": "The Judge reported an issue for this step. See the referenced issue IDs for its findings."
+      },
+      {
+        "step_id": "step-3",
+        "message": "The Judge reported an issue for this step. See the referenced issue IDs for its findings."
+      }
+    ]
+  }
+}

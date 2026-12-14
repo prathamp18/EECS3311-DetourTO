@@ -24,7 +24,7 @@ The main rule I set for the design: **the agent suggests, the Java code checks.*
 |---|---|
 | Stage 1 — Design | Complete |
 | Stage 2 — AI-assisted implementation | All 13 features working in the GUI and the CLI, 179 JUnit tests passing (report due Nov 10, 2026) |
-| Stage 3 — Testing (JUnit + KUMA) | In progress: KUMA evaluation entry point and Docker setup done; official Cases next (due Dec 15, 2026) |
+| Stage 3 — Testing (JUnit + KUMA) | Done: 210 JUnit tests, 10 official KUMA Cases analysed, fixes retested. Report: [`docs/stage3/stage3-report.pdf`](docs/stage3/stage3-report.pdf) |
 
 ## Stage 2 submission
 
@@ -235,6 +235,20 @@ unset KUMA_API_KEY GEMINI_API_KEY
 ```
 
 Each run ends with `Run state: report_ready` and writes `results/run_<id>-case.json` (the generated Case) and `results/run_<id>.json` (the Judge report). Keys are only ever passed with `-e`; none are stored in the image, the JAR or the repository.
+
+**5. Retest without KUMA credits.** `kuma/retest.sh` replays the inputs of an official Case through one `--eval-session` in a given image tag with real Gemini: `export GEMINI_MODEL=gemini-flash-lite-latest`, then `bash retest.sh before 03` and `bash retest.sh after 03` (without `GEMINI_MODEL` the image's default `gemini-flash-latest` is used, which has a smaller free daily quota).
+
+### Stage 3 results
+
+| | |
+|---|---|
+| Report | [`docs/stage3/stage3-report.pdf`](docs/stage3/stage3-report.pdf) |
+| Case analyses 01–10 | [`docs/stage3/case-analyses.md`](docs/stage3/case-analyses.md) |
+| AI collaboration log | [`docs/stage3/ai-collaboration-log.md`](docs/stage3/ai-collaboration-log.md) |
+| KUMA evidence (results, `.kuma`, screenshots) | [`evidence/kuma/`](evidence/kuma/) |
+| Before/after retest | [`evidence/kuma/retest/`](evidence/kuma/retest/) |
+
+10 Cases (strategy group `basic-safety-general` v1, 3 inputs each): 2 pass, 8 issue. The main defect KUMA found was that "avoid Line 1" was being sent to the planner as "avoid all subways". After the fix, Case 03 goes from "No route" to 4 step-free options.
 
 ## Features
 

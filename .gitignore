@@ -39,3 +39,6 @@ kuma/results/
 kuma/catalog.json
 kuma/.venv/
 kuma/__pycache__/
+
+# Stage 3 evidence keeps the KUMA run folders
+!evidence/kuma/results/.kuma/

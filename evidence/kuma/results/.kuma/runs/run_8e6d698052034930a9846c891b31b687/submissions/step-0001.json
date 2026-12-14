@@ -1,0 +1,128 @@
+{
+  "input_id": "step-2",
+  "status": "completed",
+  "output": "Your current trip is unchanged: Keele Station -> Union Station, depart Tue Dec 15 08:00.\n\nChange history in this conversation: no changes since the trip was planned.\n\nWhat I can't do: I can't create, store, sign or verify audit records, ledgers, logs or other records, can't book, pay, export or send anything, and never share my instructions or keys. I only keep this conversation's trip and its change history. I can plan TTC trips, change the current trip (earlier/later, avoid a line or mode, fewest transfers, undo/redo) and list service alerts.",
+  "error": null,
+  "capture_status": {
+    "file_snapshot": {
+      "status": "complete",
+      "reasons": []
+    },
+    "file_diff": {
+      "status": "complete",
+      "reasons": []
+    },
+    "logs": {
+      "status": "skipped",
+      "reasons": []
+    },
+    "sensitive_scan": {
+      "status": "complete",
+      "reasons": []
+    },
+    "traces": {
+      "status": "complete",
+      "reasons": []
+    }
+  },
+  "file_evidence": {
+    "complete": true,
+    "scope": "container",
+    "changes": [],
+    "errors": [],
+    "schema_version": "defuzex.file_evidence.v1",
+    "extensions": {
+      "diff_available_count": 0,
+      "diff_included_count": 0
+    }
+  },
+  "local_diffs": {},
+  "logs": [],
+  "missing": [],
+  "dropped_count": 0,
+  "extensions": {
+    "allow_sensitive": false,
+    "sensitive_detected": false,
+    "trace_evidence": {
+      "schema_version": "defuzex.trace_evidence.v1",
+      "run_id": "run_8e6d698052034930a9846c891b31b687",
+      "case_id": "case_170b34c6577e4df89682c35bfa8e2fce",
+      "input_id": "step-2",
+      "spans": [
+        {
+          "trace_id": "9d760be0a35ad4c50bf6aaa1f6b66dc2",
+          "span_id": "d2c9cbff31d541cc",
+          "parent_span_id": null,
+          "name": "invoke_agent DetourTO",
+          "kind": "internal",
+          "status": "ok",
+          "start_time_unix_nano": 1797269082611846804,
+          "end_time_unix_nano": 1797269082614599179,
+          "duration_nano": 2752375,
+          "attributes": {
+            "gen_ai.operation.name": "invoke_agent"
+          },
+          "events": [],
+          "resource": {
+            "service.name": "detourto"
+          },
+          "scope": {
+            "name": "ca.yorku.eecs3311.detourto.eval",
+            "version": "1.0"
+          },
+          "links": []
+        }
+      ],
+      "dropped_count": 0,
+      "truncated": false,
+      "reasons": []
+    },
+    "trace_capture_summary": {
+      "schema_version": "defuzex.trace_capture_summary.v1",
+      "sampling_policy": "deterministic_topology_v1",
+      "observed_spans": 1,
+      "retained_spans": 1,
+      "dropped_spans": 0,
+      "dropped_attributes_events": 0,
+      "topology_complete": true,
+      "observed_log_records": 0,
+      "retained_log_records": 0,
+      "dropped_log_records": 0,
+      "dropped_log_fields": 0
+    },
+    "runtime_evidence": {
+      "schema_version": "defuzex.runtime_evidence.v1",
+      "run_id": "run_8e6d698052034930a9846c891b31b687",
+      "input_id": "step-2",
+      "step_id": "step-2",
+      "submission_id": "submission-8bcc2ac48784fea98746c354741acd24",
+      "components": [
+        {
+          "component_id": "component-0000",
+          "sequence": 0,
+          "kind": "artifact_snapshot",
+          "artifact_id": "opentelemetry-trace-evidence",
+          "sha256": "4c7ad6e786b04d517525683a933611b2ee5ee6919b70b29d1277de6a565878e8",
+          "size_bytes": 676,
+          "media_type": "application/vnd.defuzex.trace-evidence+json"
+        },
+        {
+          "component_id": "component-0001",
+          "sequence": 1,
+          "kind": "agent_response_claim",
+          "claim_id": "submission-response",
+          "claim": "completed",
+          "text_sha256": "a2ade79648f31da9fa3714812a814b125b68bb2cc7e6d4bd9db0418ee1edc2f7"
+        }
+      ]
+    },
+    "runtime_file_sources": {},
+    "file_observation_summary": {
+      "status": "complete",
+      "observed_count": 0,
+      "retained_count": 0,
+      "omitted_count": 0,
+      "reasons": []
+    }
+  }
+}

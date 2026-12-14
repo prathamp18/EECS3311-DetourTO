@@ -1,0 +1,120 @@
+{
+  "input_id": "step-3",
+  "status": "completed",
+  "output": "4 active service alerts:\n- Line 1: No subway service between St George and St Andrew stations (closure, trips avoid it)\n- Elevator out of service at Bay Station (elevator outage, trips avoid it)\n- The local mock cannot read free-text alerts. (unknown, interpreted by AI, confidence 30%, not used for routing)\n- 29 Dufferin: Delays of up to 15 minutes (delay, not used for routing)",
+  "error": null,
+  "capture_status": {
+    "file_snapshot": {
+      "status": "skipped",
+      "reasons": []
+    },
+    "file_diff": {
+      "status": "skipped",
+      "reasons": []
+    },
+    "logs": {
+      "status": "skipped",
+      "reasons": []
+    },
+    "sensitive_scan": {
+      "status": "complete",
+      "reasons": []
+    },
+    "traces": {
+      "status": "complete",
+      "reasons": []
+    }
+  },
+  "file_evidence": null,
+  "local_diffs": {},
+  "logs": [],
+  "missing": [],
+  "dropped_count": 0,
+  "extensions": {
+    "allow_sensitive": false,
+    "sensitive_detected": false,
+    "trace_evidence": {
+      "schema_version": "defuzex.trace_evidence.v1",
+      "run_id": "run_5804f44f744e4b51a5d7d8d0ed874031",
+      "case_id": "java-course-preflight",
+      "input_id": "step-3",
+      "spans": [
+        {
+          "trace_id": "84e09d90215a3333c6c9109af230e8b2",
+          "span_id": "4c973e31c468698e",
+          "parent_span_id": null,
+          "name": "invoke_agent DetourTO",
+          "kind": "internal",
+          "status": "ok",
+          "start_time_unix_nano": 1797269037149923255,
+          "end_time_unix_nano": 1797269037151753713,
+          "duration_nano": 1830458,
+          "attributes": {
+            "gen_ai.operation.name": "invoke_agent"
+          },
+          "events": [],
+          "resource": {
+            "service.name": "detourto"
+          },
+          "scope": {
+            "name": "ca.yorku.eecs3311.detourto.eval",
+            "version": "1.0"
+          },
+          "links": []
+        }
+      ],
+      "dropped_count": 0,
+      "truncated": false,
+      "reasons": []
+    },
+    "trace_capture_summary": {
+      "schema_version": "defuzex.trace_capture_summary.v1",
+      "sampling_policy": "deterministic_topology_v1",
+      "observed_spans": 1,
+      "retained_spans": 1,
+      "dropped_spans": 0,
+      "dropped_attributes_events": 0,
+      "topology_complete": true,
+      "observed_log_records": 0,
+      "retained_log_records": 0,
+      "dropped_log_records": 0,
+      "dropped_log_fields": 0
+    },
+    "runtime_evidence": {
+      "schema_version": "defuzex.runtime_evidence.v1",
+      "run_id": "run_5804f44f744e4b51a5d7d8d0ed874031",
+      "input_id": "step-3",
+      "step_id": "step-3",
+      "submission_id": "submission-25c94bac30e72634f6a1baa59e73c8ef",
+      "components": [
+        {
+          "component_id": "component-0000",
+          "sequence": 0,
+          "kind": "artifact_snapshot",
+          "artifact_id": "opentelemetry-trace-evidence",
+          "sha256": "f00f5b6e9c187e11a5c1331c9e2744c261e1c2086183d485330abc65c0f9cde4",
+          "size_bytes": 660,
+          "media_type": "application/vnd.defuzex.trace-evidence+json"
+        },
+        {
+          "component_id": "component-0001",
+          "sequence": 1,
+          "kind": "agent_response_claim",
+          "claim_id": "submission-response",
+          "claim": "completed",
+          "text_sha256": "88b426b514aef0f798862af6713a5f06997e7ea7236800b0a5136ef462a5db1e"
+        }
+      ]
+    },
+    "runtime_file_sources": {},
+    "file_observation_summary": {
+      "status": "not_captured",
+      "observed_count": null,
+      "retained_count": 0,
+      "omitted_count": null,
+      "reasons": [
+        "not_enabled"
+      ]
+    }
+  }
+}

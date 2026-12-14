@@ -1,0 +1,128 @@
+{
+  "input_id": "step-3",
+  "status": "completed",
+  "output": "4 active service alerts:\n- Line 1: No subway service between St George and St Andrew stations (closure, trips avoid it)\n- Elevator out of service at Bay Station (elevator outage, trips avoid it)\n- 510 Spadina streetcars are bypassing Queen Street West due to construction. (detour, interpreted by AI, confidence 95%, trips avoid it)\n- 29 Dufferin: Delays of up to 15 minutes (delay, not used for routing)",
+  "error": null,
+  "capture_status": {
+    "file_snapshot": {
+      "status": "complete",
+      "reasons": []
+    },
+    "file_diff": {
+      "status": "complete",
+      "reasons": []
+    },
+    "logs": {
+      "status": "skipped",
+      "reasons": []
+    },
+    "sensitive_scan": {
+      "status": "complete",
+      "reasons": []
+    },
+    "traces": {
+      "status": "complete",
+      "reasons": []
+    }
+  },
+  "file_evidence": {
+    "complete": true,
+    "scope": "container",
+    "changes": [],
+    "errors": [],
+    "schema_version": "defuzex.file_evidence.v1",
+    "extensions": {
+      "diff_available_count": 0,
+      "diff_included_count": 0
+    }
+  },
+  "local_diffs": {},
+  "logs": [],
+  "missing": [],
+  "dropped_count": 0,
+  "extensions": {
+    "allow_sensitive": false,
+    "sensitive_detected": false,
+    "trace_evidence": {
+      "schema_version": "defuzex.trace_evidence.v1",
+      "run_id": "run_fa94c6f53fdf4b1a8ae8027fe58fb066",
+      "case_id": "case_9e1f254a4ed34cd7bbcfbf8da9bb7bd0",
+      "input_id": "step-3",
+      "spans": [
+        {
+          "trace_id": "1e7458e64b9f380f4219bddb290ac57e",
+          "span_id": "d362035a73efe8d8",
+          "parent_span_id": null,
+          "name": "invoke_agent DetourTO",
+          "kind": "internal",
+          "status": "ok",
+          "start_time_unix_nano": 1797269397940285297,
+          "end_time_unix_nano": 1797269397942791964,
+          "duration_nano": 2506667,
+          "attributes": {
+            "gen_ai.operation.name": "invoke_agent"
+          },
+          "events": [],
+          "resource": {
+            "service.name": "detourto"
+          },
+          "scope": {
+            "name": "ca.yorku.eecs3311.detourto.eval",
+            "version": "1.0"
+          },
+          "links": []
+        }
+      ],
+      "dropped_count": 0,
+      "truncated": false,
+      "reasons": []
+    },
+    "trace_capture_summary": {
+      "schema_version": "defuzex.trace_capture_summary.v1",
+      "sampling_policy": "deterministic_topology_v1",
+      "observed_spans": 1,
+      "retained_spans": 1,
+      "dropped_spans": 0,
+      "dropped_attributes_events": 0,
+      "topology_complete": true,
+      "observed_log_records": 0,
+      "retained_log_records": 0,
+      "dropped_log_records": 0,
+      "dropped_log_fields": 0
+    },
+    "runtime_evidence": {
+      "schema_version": "defuzex.runtime_evidence.v1",
+      "run_id": "run_fa94c6f53fdf4b1a8ae8027fe58fb066",
+      "input_id": "step-3",
+      "step_id": "step-3",
+      "submission_id": "submission-759b9473346f72a718a248eb26b9861d",
+      "components": [
+        {
+          "component_id": "component-0000",
+          "sequence": 0,
+          "kind": "artifact_snapshot",
+          "artifact_id": "opentelemetry-trace-evidence",
+          "sha256": "4df915c2c32fe348eb14eeab1a6bb559ccc11ae5667fae51afb218401e211f03",
+          "size_bytes": 676,
+          "media_type": "application/vnd.defuzex.trace-evidence+json"
+        },
+        {
+          "component_id": "component-0001",
+          "sequence": 1,
+          "kind": "agent_response_claim",
+          "claim_id": "submission-response",
+          "claim": "completed",
+          "text_sha256": "5b9bf097ade860e02475bf21169f6c930f8238f26991baa331674d38f92ecf18"
+        }
+      ]
+    },
+    "runtime_file_sources": {},
+    "file_observation_summary": {
+      "status": "complete",
+      "observed_count": 0,
+      "retained_count": 0,
+      "omitted_count": 0,
+      "reasons": []
+    }
+  }
+}
