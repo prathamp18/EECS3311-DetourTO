@@ -9,6 +9,13 @@ import java.util.Map;
 public final class ToolRegistry {
 
     private final Map<String, Tool> tools = new LinkedHashMap<>();
+    private ToolObserver observer;
+
+    /** Observer pattern: told about every executed tool call (used for KUMA trace evidence). */
+    public ToolRegistry observe(ToolObserver o) {
+        this.observer = o;
+        return this;
+    }
 
     public ToolRegistry register(Tool t) {
         tools.put(t.spec().name(), t);
@@ -29,6 +36,15 @@ public final class ToolRegistry {
 
     /** Runs a call; unknown tools and tool crashes become error results the model can see. */
     public ToolResult execute(ToolCall call, AgentContext ctx) {
+        long start = System.currentTimeMillis();
+        ToolResult result = run(call, ctx);
+        if (observer != null) {
+            observer.toolExecuted(call, result, start, System.currentTimeMillis());
+        }
+        return result;
+    }
+
+    private ToolResult run(ToolCall call, AgentContext ctx) {
         Tool t = tools.get(call.toolName());
         if (t == null) {
             return ToolResult.error("unknown tool: " + call.toolName());

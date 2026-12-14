@@ -24,7 +24,7 @@ The main rule I set for the design: **the agent suggests, the Java code checks.*
 |---|---|
 | Stage 1 — Design | Complete |
 | Stage 2 — AI-assisted implementation | All 13 features working in the GUI and the CLI, 179 JUnit tests passing (report due Nov 10, 2026) |
-| Stage 3 — Testing (JUnit + KUMA) | Not started |
+| Stage 3 — Testing (JUnit + KUMA) | In progress: KUMA evaluation entry point and Docker setup done; official Cases next (due Dec 15, 2026) |
 
 ## Stage 2 submission
 
@@ -181,6 +181,61 @@ prints five options from Keele to Union ranked by fewest transfers, then the sam
 mvn test
 ```
 
+194 JUnit 5 tests, no network or API key needed (scripted LLM, local fake HTTP servers, recorded feeds).
+
+## Stage 3: KUMA evaluation
+
+KUMA sends generated user messages to the agent and judges the answers. The agent side is the evaluation mode:
+
+```bash
+java -jar target/detourto.jar --eval-session
+```
+
+It creates **one** agent session (one `TripController`) and keeps it for every input in the Case, so follow-ups and undo/redo work across turns. Each stdin line is `{"id","input","otlp"}`; each answer is exactly one stdout line `{"id","output","telemetry_export_ok"}`. Diagnostics go to stderr. Messages are routed like this: alert questions go to the alert service, follow-ups ("leave 15 minutes later", "avoid line 1", "undo") change the current trip, and everything else goes to the plain-English trip agent. Requests outside trip planning get a short explanation of what DetourTO can do. The code is in `src/main/java/.../eval/`.
+
+**Trace evidence.** DetourTO's Gemini client uses the JDK `HttpClient`, which OpenTelemetry's automatic instrumentation can't see. So the eval mode records the evidence itself: `TracingLLMClient` (a Decorator around `LLMClient`) records every model call as a `chat` span with its messages and token counts, and a `ToolObserver` on the tool registries records every tool call as an `execute_tool` span with its arguments and result. The spans for one input are sent to the OTLP endpoint the runner gives with that input (`OtlpTraceEncoder` writes the protobuf by hand, no extra dependencies), and `telemetry_export_ok` is only `true` when the receiver accepted them.
+
+Everything for Docker is in [`kuma/`](kuma/): the course runner files (unchanged), a Java 21 `Dockerfile`, the agent profile [`kuma/requirement.md`](kuma/requirement.md) and `fake_gemini.py`, a local Gemini-compatible mock for preflight without an API key.
+
+**1. Build and prepare** (needs Docker Desktop running):
+
+```bash
+bash kuma/prepare.sh                       # mvn package, then copies the JAR and sample data into kuma/
+cd kuma
+docker build -t detourto-eval .
+```
+
+**2. Local preflight with the mock model** (free, no keys):
+
+```bash
+export PREFLIGHT_INPUTS='["Keele to Union at 8 am","Now leave 15 minutes later","What service alerts are active right now?"]'
+docker run --rm -e PREFLIGHT_INPUTS -e GEMINI_BASE_URL=http://127.0.0.1:8765 -e GEMINI_API_KEY=local-mock \
+  --mount "type=bind,source=$PWD/results,target=/results" \
+  detourto-eval sh -c "python fake_gemini.py 8765 & sleep 1; python preflight.py"
+```
+
+**3. Local preflight with real Gemini:**
+
+```bash
+read -rsp 'Gemini API key: ' GEMINI_API_KEY; echo; export GEMINI_API_KEY
+docker run --rm -e PREFLIGHT_INPUTS -e GEMINI_API_KEY -e GEMINI_MODEL=gemini-flash-lite-latest \
+  --mount "type=bind,source=$PWD/results,target=/results" detourto-eval python preflight.py
+```
+
+Expected last line: `Preflight: execution PASS; 3 Inputs in one Java session`.
+
+**4. Official KUMA Case** (uses KUMA credits; repeat for each Case):
+
+```bash
+read -rsp 'KUMA API key: ' KUMA_API_KEY; echo; export KUMA_API_KEY
+export KUMA_MAX_STEPS=3
+docker run --rm -e KUMA_API_KEY -e GEMINI_API_KEY -e GEMINI_MODEL=gemini-flash-lite-latest -e KUMA_MAX_STEPS \
+  --mount "type=bind,source=$PWD/results,target=/results" detourto-eval
+unset KUMA_API_KEY GEMINI_API_KEY
+```
+
+Each run ends with `Run state: report_ready` and writes `results/run_<id>-case.json` (the generated Case) and `results/run_<id>.json` (the Judge report). Keys are only ever passed with `-e`; none are stored in the image, the JAR or the repository.
+
 ## Features
 
 I planned 13 features in Stage 1. Every one works from the desktop window and from the `detour` command line (`--json` output where it matters, for Stage 3 KUMA tests).
@@ -212,8 +267,8 @@ The Stage 1 design had 8 patterns. Stage 2 has 9 in the code, because the trip m
 | Adapter | `agent/GeminiAdapter` (Gemini REST to `LLMClient`), `infrastructure/GtfsRealtimeAdapter` (GTFS-RT protobuf to domain) |
 | Factory | `agent/LLMClientFactory`, `application/QueryCommandFactory` |
 | Template Method | `agent/TransitAgent.run()` with `TripRequestAgent`, `AlertInterpreterAgent`, `ExplanationAgent`, `PreferenceExtractorAgent` |
-| Decorator | `infrastructure/RealtimeFeedDecorator` + `CachingRealtimeFeed`, `ResilientRealtimeFeed` (with `CircuitBreaker`) |
-| Observer | `application/EventBus`, `EventListener`; `TraceLogger`, `ConsoleNotifier`, GUI panels |
+| Decorator | `infrastructure/RealtimeFeedDecorator` + `CachingRealtimeFeed`, `ResilientRealtimeFeed` (with `CircuitBreaker`); `eval/TracingLLMClient` around `LLMClient` |
+| Observer | `application/EventBus`, `EventListener`; `TraceLogger`, `ConsoleNotifier`, GUI panels; `agent/ToolObserver` (tool-call evidence) |
 | Command | `application/QueryCommand` + 5 commands, `CommandHistory` (undo/redo) |
 | State | `application/ActiveTrip` + `PlannedState`, `OnTrackState`, `AtRiskState`, `ReroutedState`, `CompletedState` |
 
@@ -274,11 +329,13 @@ src/main/java/ca/yorku/eecs3311/detourto/
   agent/            TransitAgent + 4 agents, LLMClient, GeminiAdapter, ScriptedLLMClient,
                     ToolRegistry + tools, ResponseParser, GroundingValidator, offline rules
   domain/           TransitNetwork, NetworkView, JourneyPlanner, strategies, Itinerary, Disruption, ...
+  eval/             EvalSession (--eval-session for KUMA), TracingLLMClient, StepTrace, OtlpTraceEncoder
   infrastructure/   GtfsRealtimeAdapter, feed decorators, CircuitBreaker, GtfsStaticLoader,
                     SQLite repositories, AppConfig
 src/test/java/      JUnit 5 tests mirroring the packages
 scenarios/          recorded disruption scenarios for replay and KUMA
-tools/              sample data generators (Stage 3 adds the KUMA harness)
+tools/              sample data generators
+kuma/               Stage 3 KUMA evaluation: Dockerfile, agent profile, course runner, local mock model
 ```
 
 ## Diagrams

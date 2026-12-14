@@ -33,7 +33,13 @@ public final class LLMClientFactory {
 
     public static LLMClient create(AppConfig cfg) {
         return switch (provider(cfg)) {
-            case GEMINI -> new GeminiAdapter(cfg.geminiApiKey().orElse(null), cfg.geminiModel());
+            case GEMINI -> cfg.get("GEMINI_BASE_URL").isPresent()
+                    // a local Gemini-compatible test server (used by the KUMA preflight mock)
+                    ? new GeminiAdapter(cfg.geminiApiKey().orElse(null), cfg.geminiModel(),
+                            cfg.get("GEMINI_BASE_URL").get(), java.net.http.HttpClient.newBuilder()
+                                    .connectTimeout(java.time.Duration.ofSeconds(10)).build(),
+                            2, Thread::sleep, 2048)
+                    : new GeminiAdapter(cfg.geminiApiKey().orElse(null), cfg.geminiModel());
             case SCRIPTED -> new ScriptedLLMClient(LLMResponse.text(
                     "Hello from the scripted LLM client (no network call was made)."));
         };

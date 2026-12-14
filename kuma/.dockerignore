@@ -1,0 +1,13 @@
+*
+!Dockerfile
+!evaluate.py
+!preflight.py
+!java_session.py
+!local_model.py
+!fake_gemini.py
+!requirement.md
+!my-agent.jar
+!data/
+!data/**
+!scenarios/
+!scenarios/**

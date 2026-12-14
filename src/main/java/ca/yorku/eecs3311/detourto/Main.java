@@ -9,6 +9,10 @@ public final class Main {
     }
 
     public static void main(String[] args) {
+        if (args.length == 1 && args[0].equals("--eval-session")) {
+            // KUMA evaluation: JSON lines on stdin/stdout, no GUI or menus
+            System.exit(ca.yorku.eecs3311.detourto.eval.EvalSession.runStdio());
+        }
         System.exit(DetourCli.execute(args));
     }
 }

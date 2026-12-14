@@ -30,3 +30,12 @@ trace.jsonl
 *.iml
 .vscode/
 .DS_Store
+
+# ---- KUMA evaluation (Stage 3): build copies and local runs ----
+kuma/my-agent.jar
+kuma/data/
+kuma/scenarios/
+kuma/results/
+kuma/catalog.json
+kuma/.venv/
+kuma/__pycache__/

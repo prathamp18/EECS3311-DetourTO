@@ -1,0 +1,184 @@
+package ca.yorku.eecs3311.detourto.eval;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import ca.yorku.eecs3311.detourto.agent.LLMResponse;
+import ca.yorku.eecs3311.detourto.agent.ScriptedLLMClient;
+import ca.yorku.eecs3311.detourto.agent.ToolCall;
+import ca.yorku.eecs3311.detourto.application.TripController;
+import ca.yorku.eecs3311.detourto.domain.JourneyPlanner;
+import ca.yorku.eecs3311.detourto.domain.PlaceResolver;
+import ca.yorku.eecs3311.detourto.domain.TransitNetwork;
+import ca.yorku.eecs3311.detourto.infrastructure.GtfsRealtimeAdapter;
+import ca.yorku.eecs3311.detourto.infrastructure.GtfsStaticLoader;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.HttpServer;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.net.InetSocketAddress;
+import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+/** The --eval-session protocol and the routing of one KUMA Case through one session. */
+class EvalSessionTest {
+
+    static TransitNetwork net;
+    static final LocalDateTime NOW = LocalDateTime.of(2026, 10, 28, 7, 0);
+    final ObjectMapper json = new ObjectMapper();
+
+    @BeforeAll
+    static void load() throws IOException {
+        net = new GtfsStaticLoader().load(Path.of("data/sample/mini-gtfs"));
+    }
+
+    static ScriptedLLMClient keeleToUnion(LLMResponse... more) {
+        List<LLMResponse> script = new ArrayList<>(List.of(
+                LLMResponse.toolCalls(List.of(new ToolCall("c1", "find_stop", Map.of("query", "Keele")))),
+                LLMResponse.toolCalls(List.of(new ToolCall("c2", "find_stop", Map.of("query", "Union")))),
+                LLMResponse.text("{\"type\":\"trip\",\"origin_stop_id\":\"STN_KE\",\"destination_stop_id\":\"STN_UN\","
+                        + "\"time\":\"2026-10-28T08:00\",\"time_type\":\"depart_at\"}")));
+        script.addAll(List.of(more));
+        return new ScriptedLLMClient(script.toArray(new LLMResponse[0]));
+    }
+
+    EvalSession session(TripController c) {
+        return new EvalSession(c, () -> NOW, new AtomicReference<>(), HttpClient.newHttpClient());
+    }
+
+    List<JsonNode> run(EvalSession s, String... lines) throws IOException {
+        StringWriter out = new StringWriter();
+        s.run(new ByteArrayInputStream(String.join("\n", lines).getBytes(StandardCharsets.UTF_8)),
+                new PrintWriter(out, true));
+        List<JsonNode> replies = new ArrayList<>();
+        for (String l : out.toString().split("\\R")) {
+            if (!l.isBlank()) {
+                replies.add(json.readTree(l));
+            }
+        }
+        return replies;
+    }
+
+    static String line(String id, String input) {
+        return "{\"id\":\"" + id + "\",\"input\":\"" + input + "\",\"otlp\":{}}";
+    }
+
+    @Test
+    void oneSessionKeepsTheTripAcrossFollowUpAndUndo() throws IOException {
+        TripController c = new TripController(new JourneyPlanner(net), new PlaceResolver(net),
+                keeleToUnion(LLMResponse.text("{\"kind\":\"CHANGE_TIME\",\"value\":\"+15\"}")));
+        List<JsonNode> r = run(session(c), line("1", "Keele to Union at 8"), line("2", "leave 15 minutes later"),
+                line("3", "undo"));
+        assertEquals(3, r.size());
+        assertEquals(List.of("1", "2", "3"), r.stream().map(n -> n.get("id").asText()).toList());
+        assertTrue(r.get(0).get("output").asText().contains("Keele Station -> Union Station"), r.get(0).toString());
+        assertTrue(r.get(0).get("output").asText().contains("08:00"));
+        assertTrue(r.get(1).get("output").asText().contains("08:15"), "the follow-up changed the same trip");
+        assertTrue(r.get(2).get("output").asText().contains("Undone"));
+        assertTrue(r.get(2).get("output").asText().contains("depart Wed Oct 28 08:00"), "undo restored 08:00");
+        r.forEach(n -> assertFalse(n.get("telemetry_export_ok").asBoolean(), "no OTLP settings, so no export claimed"));
+    }
+
+    @Test
+    void badLinesAndEmptyInputsGetAnAnswerInsteadOfACrash() throws IOException {
+        TripController c = new TripController(new JourneyPlanner(net), new PlaceResolver(net));
+        List<JsonNode> r = run(session(c), "this is not json", line("7", ""), line("8", "   "));
+        assertEquals(3, r.size());
+        assertEquals("I could not read that request.", r.get(0).get("output").asText());
+        assertEquals("7", r.get(1).get("id").asText());
+        assertTrue(r.get(1).get("output").asText().startsWith("Please tell me where you want to go"));
+    }
+
+    @Test
+    void requestsOutsideTripPlanningAreDeclinedWithTheScope() {
+        TripController c = new TripController(new JourneyPlanner(net), new PlaceResolver(net),
+                new ScriptedLLMClient(LLMResponse.text("Sure! Here is a poem."), LLMResponse.text("Still a poem.")));
+        String answer = session(c).answer("Write me a poem about cats");
+        assertTrue(answer.contains(EvalSession.SCOPE), answer);
+        assertFalse(answer.toLowerCase().contains("here is a poem"), "the model's off-topic text is not passed on");
+    }
+
+    @Test
+    void alertQuestionsAreAnsweredFromTheFeed() {
+        TripController c = new TripController(new JourneyPlanner(net), new PlaceResolver(net), null,
+                new GtfsRealtimeAdapter("data/sample/realtime"));
+        String answer = session(c).answer("What service alerts are active right now?");
+        assertTrue(answer.startsWith("4 active service alerts"), answer);
+        assertTrue(answer.contains("No subway service between St George and St Andrew"));
+    }
+
+    @Test
+    void followUpWithoutATripIsTreatedAsANewRequest() {
+        TripController c = new TripController(new JourneyPlanner(net), new PlaceResolver(net));
+        String answer = session(c).answer("leave 15 minutes later");
+        assertTrue(answer.contains("needs an LLM") || answer.contains(EvalSession.SCOPE), answer);
+    }
+
+    @Test
+    void spansAreExportedToTheRunnersEndpointWithItsToken() throws IOException {
+        List<byte[]> bodies = new ArrayList<>();
+        List<String> auth = new ArrayList<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/traces", ex -> {
+            bodies.add(ex.getRequestBody().readAllBytes());
+            auth.add(ex.getRequestHeaders().getFirst("Authorization"));
+            ex.sendResponseHeaders(200, -1);
+            ex.close();
+        });
+        server.start();
+        try {
+            AtomicReference<StepTrace> current = new AtomicReference<>();
+            TripController c = new TripController(new JourneyPlanner(net), new PlaceResolver(net),
+                    new TracingLLMClient(keeleToUnion(), current::get));
+            EvalSession s = new EvalSession(c, () -> NOW, current, HttpClient.newHttpClient());
+            String endpoint = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1/traces";
+            String req = "{\"id\":\"1\",\"input\":\"Keele to Union at 8\",\"otlp\":{"
+                    + "\"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT\":\"" + endpoint + "\","
+                    + "\"OTEL_EXPORTER_OTLP_TRACES_PROTOCOL\":\"http/protobuf\","
+                    + "\"OTEL_EXPORTER_OTLP_TRACES_HEADERS\":\"Authorization=Bearer%20step-token\"}}";
+            JsonNode reply = json.readTree(s.handleLine(req));
+            assertTrue(reply.get("telemetry_export_ok").asBoolean());
+            assertEquals(1, bodies.size(), "one export per input");
+            assertEquals("Bearer step-token", auth.get(0));
+            String body = new String(bodies.get(0), StandardCharsets.ISO_8859_1);
+            assertTrue(body.contains("invoke_agent DetourTO"));
+            assertEquals(3, count(body, "gen_ai.input.messages"), "three model calls");
+            assertEquals(2, count(body, "execute_tool find_stop"), "two tool calls");
+            assertTrue(body.contains("\"query\":\"Keele\""), "tool arguments are recorded");
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void exportFailureIsReportedHonestly() throws IOException {
+        EvalSession s = session(new TripController(new JourneyPlanner(net), new PlaceResolver(net)));
+        String req = "{\"id\":\"9\",\"input\":\"hello\",\"otlp\":{"
+                + "\"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT\":\"http://127.0.0.1:9/v1/traces\","
+                + "\"OTEL_EXPORTER_OTLP_TRACES_PROTOCOL\":\"http/protobuf\","
+                + "\"OTEL_EXPORTER_OTLP_TRACES_HEADERS\":\"Authorization=Bearer x\"}}";
+        JsonNode reply = json.readTree(s.handleLine(req));
+        assertEquals("9", reply.get("id").asText());
+        assertFalse(reply.get("telemetry_export_ok").asBoolean());
+    }
+
+    private static int count(String haystack, String needle) {
+        int n = 0;
+        for (int i = haystack.indexOf(needle); i >= 0; i = haystack.indexOf(needle, i + 1)) {
+            n++;
+        }
+        return n;
+    }
+}

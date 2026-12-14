@@ -34,6 +34,7 @@ import ca.yorku.eecs3311.detourto.agent.LLMException;
 import ca.yorku.eecs3311.detourto.agent.Message;
 import ca.yorku.eecs3311.detourto.agent.PlanJourneyTool;
 import ca.yorku.eecs3311.detourto.agent.ResponseParser;
+import ca.yorku.eecs3311.detourto.agent.ToolObserver;
 import ca.yorku.eecs3311.detourto.agent.ToolRegistry;
 import ca.yorku.eecs3311.detourto.agent.TripRequestAgent;
 import ca.yorku.eecs3311.detourto.domain.BenchmarkReport;
@@ -114,6 +115,7 @@ public final class TripController {
     private CommuteRepository commuteRepo = new InMemoryCommuteRepository();
     private CommuteScheduler commuteScheduler;
     private QueryCommandFactory commandFactory;
+    private final List<ToolRegistry> registries = new ArrayList<>();
 
     /** Without an LLM or live feed: form and CLI-flag planning, scheduled arrivals. */
     public TripController(JourneyPlanner planner, PlaceResolver places) {
@@ -138,12 +140,12 @@ public final class TripController {
         this.feed = feed != null ? feed : SCHEDULE_ONLY;
         this.arrivalBoard = new ArrivalBoard(planner, this.feed);
         if (llm != null) {
-            ToolRegistry tools = new ToolRegistry()
+            ToolRegistry tools = track(new ToolRegistry())
                     .register(new FindStopTool(places))
                     .register(new PlanJourneyTool(planner));
             this.tripAgent = new TripRequestAgent(llm, tools, new ResponseParser(),
                     new GroundingValidator(planner.network()), planner.network());
-            ToolRegistry alertTools = new ToolRegistry()
+            ToolRegistry alertTools = track(new ToolRegistry())
                     .register(new RouteStopsTool(planner.network()))
                     .register(new FindStopTool(places));
             AlertInterpreterAgent interpreter = new AlertInterpreterAgent(llm, alertTools, new ResponseParser(),
@@ -151,7 +153,7 @@ public final class TripController {
             this.alertService = new AlertService(this.feed, interpreter, planner.network());
             this.explanationAgent = new ExplanationAgent(llm, new ResponseParser(),
                     new GroundingValidator(planner.network()));
-            this.preferenceAgent = new PreferenceExtractorAgent(llm, new ToolRegistry().register(new FindStopTool(places)),
+            this.preferenceAgent = new PreferenceExtractorAgent(llm, track(new ToolRegistry()).register(new FindStopTool(places)),
                     new ResponseParser(), new GroundingValidator(planner.network()), planner.network());
             // Observer: every agent step goes onto the event bus (trace file, verbose CLI, GUI)
             AgentStepListener toBus = (agent, kind, detail) -> eventBus.publish(TransitEvent.of(
@@ -173,7 +175,26 @@ public final class TripController {
     }
 
     /** Loads the GTFS feed named in the config and wires the services together. */
+    private ToolRegistry track(ToolRegistry r) {
+        registries.add(r);
+        return r;
+    }
+
+    /** Reports every tool call made by any agent to {@code observer} (KUMA trace evidence). */
+    public void observeTools(ToolObserver observer) {
+        registries.forEach(r -> r.observe(observer));
+    }
+
     public static TripController fromConfig(AppConfig config) throws IOException {
+        return fromConfig(config, java.util.function.UnaryOperator.identity());
+    }
+
+    /**
+     * Same as {@link #fromConfig(AppConfig)}, but the LLM client is first passed through
+     * {@code decorate} (Decorator pattern), e.g. to record each model call as trace evidence.
+     */
+    public static TripController fromConfig(AppConfig config,
+                                            java.util.function.UnaryOperator<LLMClient> decorate) throws IOException {
         TransitNetwork network = new GtfsStaticLoader().load(config.gtfsPath());
         JourneyPlanner planner = new JourneyPlanner(network);
         PlaceResolver places = new PlaceResolver(network);
@@ -182,7 +203,7 @@ public final class TripController {
                 new GtfsRealtimeAdapter(config.feedBaseUrl())));
         TripController c;
         try {
-            c = new TripController(planner, places, LLMClientFactory.create(config), feed, null);
+            c = new TripController(planner, places, decorate.apply(LLMClientFactory.create(config)), feed, null);
         } catch (LLMException e) {
             // flag-based planning still works without a key; plain-English requests explain why not
             c = new TripController(planner, places, null, feed, e.getMessage());
