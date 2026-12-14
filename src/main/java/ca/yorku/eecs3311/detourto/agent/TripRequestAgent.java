@@ -17,8 +17,10 @@ public final class TripRequestAgent extends TransitAgent {
                find_stop. Never invent or remember stop ids.
             2. If a place has several plausible candidates with similar scores and the request does not
                say which, answer with a clarification instead of guessing.
-            3. Times are Toronto local time. "by 10" means arrive_by 10:00 today (tomorrow if that time
-               has passed). No time given means depart_at the current time.
+            3. Times are Toronto local time. "by 10" means arrive_by 10:00 today, "at 8 am" means
+               depart_at 08:00 today. If that clock time has already passed today, use the same time
+               TOMORROW; never replace a time the rider gave with the current time.
+               No time given means depart_at the current time.
             4. Strategy: "fewest transfers" -> fewest-transfers, "less walking" -> least-walking,
                wheelchair / stroller / "no stairs" / "step-free" -> accessible, otherwise fastest.
             5. avoid_modes may contain SUBWAY, STREETCAR, BUS. avoid_route_ids holds route numbers

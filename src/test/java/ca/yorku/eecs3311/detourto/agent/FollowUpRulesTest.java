@@ -37,4 +37,21 @@ class FollowUpRulesTest {
     void anythingElseIsUnknown(String text) {
         assertEquals(IntentKind.UNKNOWN, FollowUpRules.parse(text).kind());
     }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "Undo that change and compare the trip with the original plan | UNDO",
+        "please revert the last change                                | UNDO",
+        "go back to the original plan                                 | UNDO",
+        "now redo it                                                  | REDO",
+    })
+    void undoAndRedoInsideASentence(String text, IntentKind kind) {
+        assertEquals(kind, FollowUpRules.parse(text).kind(), text);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"don't undo anything, just show me the trip", "do not revert my changes"})
+    void negatedUndoIsNotAnUndo(String text) {
+        assertEquals(IntentKind.UNKNOWN, FollowUpRules.parse(text).kind(), text);
+    }
 }

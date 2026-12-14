@@ -13,6 +13,7 @@ import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 TRIP = re.compile(r"(?:from\s+)?([a-z0-9 .'&-]+?)\s+to\s+([a-z0-9 .'&-]+?)(?=\s+(?:by|at|leaving|arriving|before|around|after)\b|[,.?!]|$)", re.I)
+FROM_TO = re.compile(r"\bfrom\s+([a-z0-9 .'&-]+?)\s+to\s+([a-z0-9 .'&-]+?)(?=\s+(?:by|at|leaving|arriving|before|around|after|today|tomorrow)\b|[,.?!]|$)", re.I)
 BY = re.compile(r"\b(?:by|before)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?", re.I)
 AT = re.compile(r"\b(?:at|leaving at|leave at)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?", re.I)
 
@@ -60,7 +61,7 @@ def answer(body):
                                       "confidence": 0.3, "summary": "The local mock cannot read free-text alerts."}))
     if "Final answer formats" not in system:
         return text_reply("The local mock only handles trip requests.")
-    trip = TRIP.search(request)
+    trip = FROM_TO.search(request) or TRIP.search(request)
     if not trip:
         return text_reply("I can only plan trips between two places.")
     places = [trip.group(1).strip(), trip.group(2).strip()]

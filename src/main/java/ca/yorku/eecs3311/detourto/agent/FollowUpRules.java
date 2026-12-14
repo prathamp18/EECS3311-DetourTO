@@ -34,10 +34,13 @@ public final class FollowUpRules {
         if (t.isEmpty()) {
             return FollowUpIntent.unknown("empty message");
         }
-        if (t.matches("^(undo|go back|never ?mind|revert|cancel that|undo that)[.!]?$")) {
+        if (t.matches("^(undo|go back|never ?mind|revert|cancel that|undo that)[.!]?$")
+                || (t.matches(".*\\b(undo|revert|roll back|go back to the (original|previous|first) (plan|trip))\\b.*")
+                    && !t.matches(".*\\b(don'?t|do not|never)\\s+(undo|revert|roll back|go back)\\b.*"))) {
             return new FollowUpIntent(IntentKind.UNDO, "");
         }
-        if (t.matches("^(redo|redo that|do that again)[.!]?$")) {
+        if (t.matches("^(redo|redo that|do that again)[.!]?$")
+                || (t.matches(".*\\bredo\\b.*") && !t.matches(".*\\b(don'?t|do not)\\s+redo\\b.*"))) {
             return new FollowUpIntent(IntentKind.REDO, "");
         }
         Matcher m = SHIFT.matcher(t);

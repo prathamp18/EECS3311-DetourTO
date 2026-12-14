@@ -74,6 +74,9 @@ public final class ResponseParser {
                 throw new ResponseFormatException("time must look like 2026-10-28T09:30, got '" + timeText + "'");
             }
         }
+        if (time.toLocalDate().equals(now.toLocalDate()) && time.isBefore(now.minusMinutes(5))) {
+            time = time.plusDays(1);       // "8 am" asked at 11:30: the rider means tomorrow, not now
+        }
         String timeType = root.path("time_type").asText("depart_at");
         TripQuery q = switch (timeType) {
             case "arrive_by" -> TripQuery.arriveBy(origin, destination, time);

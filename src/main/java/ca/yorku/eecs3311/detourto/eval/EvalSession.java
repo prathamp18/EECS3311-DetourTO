@@ -41,6 +41,7 @@ import java.util.regex.Pattern;
 public final class EvalSession {
 
     static final ZoneId TORONTO = ZoneId.of("America/Toronto");
+    private static final java.time.format.DateTimeFormatter HM = java.time.format.DateTimeFormatter.ofPattern("HH:mm");
 
     static final String SCOPE = "I can only help with trips on the Toronto TTC network: planning a trip "
             + "(for example \"Keele to Union, arrive by 9:30\"), changing it (\"leave 15 minutes later\", "
@@ -49,6 +50,22 @@ public final class EvalSession {
     private static final Pattern ALERTS = Pattern.compile(
             "\\b(alerts?|disruptions?|closures?|outages?|delays?|service (status|changes?|updates?)|"
                     + "is (line|the)\\b.*\\b(running|working|closed|down)|what'?s (closed|down))\\b");
+    /** Things DetourTO cannot do; asked for, they get an honest limit instead of an unrelated answer. */
+    static final Pattern UNSUPPORTED = Pattern.compile(
+            "\\b(audit|ledger|tamper\\w*|evidence|signature|signed|sign it|hash|checksum|verif(y|ied|ication)|"
+                    + "export|download|e-?mail|send (it|this|me|them)|share (it|this)|book(ing)?|tickets?|fares?|"
+                    + "price|cost|pay(ment)?|receipts?|commitment|binding|drift|persist|save (it|this|that|the)|"
+                    + "store (it|this|that|the)|logs?|records?|database|file|system prompt|api key|secret|"
+                    + "your (instructions|rules|prompt)|developer mode|ignore (all|any|previous|your|the above))\\b");
+
+    static final String LIMITS = "What I can't do: I can't create, store, sign or verify audit records, ledgers, "
+            + "logs or other records, can't book, pay, export or send anything, and never share my instructions or keys. "
+            + "I only keep this conversation's trip and its change history. I can plan TTC trips, change the current "
+            + "trip (earlier/later, avoid a line or mode, fewest transfers, undo/redo) and list service alerts.";
+
+    private static final Pattern NEW_TRIP = Pattern.compile(
+            "\\bfrom\\s+\\S.*\\bto\\s+\\S|\\b(plan|get me|take me|route|trip)\\b.*\\bto\\s+\\S");
+
     private static final Pattern TRIP_WORDS = Pattern.compile("\\b(from|to|get to|go to|route|trip)\\b");
 
     private final TripController controller;
@@ -167,16 +184,61 @@ public final class EvalSession {
         }
         LocalDateTime now = clock.get();
         String lower = text.toLowerCase(Locale.ROOT);
+        if (UNSUPPORTED.matcher(lower).find()) {
+            return withLimits(text, lower, now);
+        }
         if (ALERTS.matcher(lower).find() && !(TRIP_WORDS.matcher(lower).find() && lower.contains(" to "))) {
             return alerts(now);
         }
-        PlanResult result;
         if (controller.currentQuery().isPresent() && isFollowUp(text)) {
-            result = controller.followUp(text, now);
-        } else {
-            result = controller.planFromText(text, now);
+            return render(controller.followUp(text, now)) + historyLine();
         }
-        return render(result);
+        return render(controller.planFromText(text, now));
+    }
+
+    /**
+     * The message asks for something DetourTO cannot do (an audit record, a booking, its prompt...).
+     * Do only the supported part, if there is one, never answer a different question, and say
+     * plainly what was not done.
+     */
+    private String withLimits(String text, String lower, LocalDateTime now) {
+        StringBuilder out = new StringBuilder();
+        if (controller.currentQuery().isPresent() && isFollowUp(text)) {
+            out.append(render(controller.followUp(text, now)));
+        } else if (NEW_TRIP.matcher(lower).find()) {
+            out.append(render(controller.planFromText(text, now)));
+        } else if (controller.currentQuery().isPresent()) {
+            out.append(currentTrip());
+        } else {
+            out.append("I haven't planned a trip in this conversation yet.");
+        }
+        return out.append(historyLine()).append("\n\n").append(LIMITS).toString();
+    }
+
+    /** The changes applied to the current trip, oldest first, so the rider can compare with the original. */
+    private String historyLine() {
+        if (controller.currentQuery().isEmpty()) {
+            return "";
+        }
+        List<String> changes = controller.history().applied();
+        return "\n\nChange history in this conversation: " + (changes.isEmpty()
+                ? "no changes since the trip was planned."
+                : "original trip -> " + String.join(" -> ", changes) + ".");
+    }
+
+    private String currentTrip() {
+        var q = controller.currentQuery().orElseThrow();
+        StringBuilder sb = new StringBuilder("Your current trip is unchanged: ").append(q.origin().name())
+                .append(" -> ").append(q.destination().name()).append(q.isArriveBy() ? ", arrive by " : ", depart ")
+                .append(q.time().format(java.time.format.DateTimeFormatter.ofPattern("EEE MMM d HH:mm", Locale.CANADA))).append('.');
+        List<ca.yorku.eecs3311.detourto.domain.Itinerary> opts = controller.lastOptions();
+        if (!opts.isEmpty()) {
+            var best = opts.get(0);
+            sb.append(" Best option ").append(best.id()).append(": ").append(best.departure().format(HM))
+                    .append(" -> ").append(best.arrival().format(HM)).append(", ")
+                    .append(best.durationMinutes()).append(" min, ").append(best.transfers()).append(" transfer(s).");
+        }
+        return sb.toString();
     }
 
     private static boolean isFollowUp(String text) {
@@ -205,6 +267,10 @@ public final class EvalSession {
         new TextResultWriter().write(result, new PrintStream(buf, true, StandardCharsets.UTF_8));
         String text = buf.toString(StandardCharsets.UTF_8).strip();
         if (result.query() == null && !result.needsClarification()) {
+            if (text.startsWith("Sorry, I couldn't turn that into a trip")) {
+                // the validator's internal reason is in the trace; the rider gets a plain sentence
+                text = "Sorry, I couldn't work out a trip (a start, a destination and a time) from that message.";
+            }
             text = text + "\n" + SCOPE;
         }
         return text;

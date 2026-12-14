@@ -458,6 +458,12 @@ public final class TripController {
         applyProfile(q, q.strategyKind() != StrategyKind.FASTEST);
         conversation.append(Message.assistant("Planned: " + q, List.of(), null));
         PlanResult planned = planFromForm(q);
+        if (q.time().toLocalDate().isAfter(now.toLocalDate())
+                && !text.toLowerCase(java.util.Locale.ROOT).matches(".*\\b(tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\\d{4}-\\d{2}-\\d{2})\\b.*")) {
+            planned = withMessage(planned, "That time has already passed today, so these are trips for "
+                    + q.time().toLocalDate().getDayOfWeek().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.CANADA)
+                    + " (tomorrow).");
+        }
         return learned.isEmpty() ? planned
                 : withMessage(planned, "Saved to your profile: " + String.join("; ", learned) + ".");
     }
