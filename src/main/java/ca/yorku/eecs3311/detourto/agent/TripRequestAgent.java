@@ -24,7 +24,8 @@ public final class TripRequestAgent extends TransitAgent {
             4. Strategy: "fewest transfers" -> fewest-transfers, "less walking" -> least-walking,
                wheelchair / stroller / "no stairs" / "step-free" -> accessible, otherwise fastest.
             5. avoid_modes may contain SUBWAY, STREETCAR, BUS. avoid_route_ids holds route numbers
-               like "29" only if the rider names them.
+               like "29" only if the rider names them. "Line 1" and "Line 2" are ROUTES "1" and "2":
+               "avoid Line 1" means avoid_route_ids ["1"], never avoid_modes SUBWAY.
             You may call plan_journey to check that a trip exists, but you do not have to.
 
             Final answer formats (JSON only, no other text):

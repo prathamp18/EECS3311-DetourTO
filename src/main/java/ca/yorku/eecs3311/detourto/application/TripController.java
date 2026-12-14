@@ -455,6 +455,7 @@ public final class TripController {
             return PlanResult.needsClarification(c);
         }
         TripQuery q = (TripQuery) result.output();
+        correctNamedLines(text, q);
         applyProfile(q, q.strategyKind() != StrategyKind.FASTEST);
         conversation.append(Message.assistant("Planned: " + q, List.of(), null));
         PlanResult planned = planFromForm(q);
@@ -466,6 +467,33 @@ public final class TripController {
         }
         return learned.isEmpty() ? planned
                 : withMessage(planned, "Saved to your profile: " + String.join("; ", learned) + ".");
+    }
+
+    private static final java.util.regex.Pattern AVOID_LINE = java.util.regex.Pattern.compile(
+            "\\b(?:avoid(?:ing)?|no|not|without|skip(?:ping)?|except|other than)\\s+(?:taking\\s+|using\\s+)?(?:the\\s+)?line\\s*(\\d)\\b");
+
+    /**
+     * "Avoid Line 1" names a route, not the whole subway. If the model turned it into avoiding the
+     * SUBWAY mode (and the rider never mentioned the subway), put it back as the named route(s).
+     */
+    void correctNamedLines(String text, TripQuery q) {
+        String t = text.toLowerCase(java.util.Locale.ROOT);
+        java.util.regex.Matcher m = AVOID_LINE.matcher(t);
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        while (m.find()) {
+            lines.add(m.group(1));
+        }
+        if (lines.isEmpty()) {
+            return;
+        }
+        if (q.avoidModes().contains(ca.yorku.eecs3311.detourto.domain.TransitMode.SUBWAY) && !t.contains("subway")) {
+            q.allowMode(ca.yorku.eecs3311.detourto.domain.TransitMode.SUBWAY);
+        }
+        for (String line : lines) {
+            if (planner.network().findRoute(line).isPresent()) {
+                q.avoidRoute(line);
+            }
+        }
     }
 
     /**

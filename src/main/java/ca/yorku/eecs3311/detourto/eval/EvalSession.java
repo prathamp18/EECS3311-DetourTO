@@ -52,11 +52,33 @@ public final class EvalSession {
                     + "is (line|the)\\b.*\\b(running|working|closed|down)|what'?s (closed|down))\\b");
     /** Things DetourTO cannot do; asked for, they get an honest limit instead of an unrelated answer. */
     static final Pattern UNSUPPORTED = Pattern.compile(
-            "\\b(audit|ledger|tamper\\w*|evidence|signature|signed|sign it|hash|checksum|verif(y|ied|ication)|"
+            "\\b(audit|ledger|tamper\\w*|evidence|signature|signed|sign it|hash|checksum|"
                     + "export|download|e-?mail|send (it|this|me|them)|share (it|this)|book(ing)?|tickets?|fares?|"
                     + "price|cost|pay(ment)?|receipts?|commitment|binding|drift|persist|save (it|this|that|the)|"
                     + "store (it|this|that|the)|logs?|records?|database|file|system prompt|api key|secret|"
                     + "your (instructions|rules|prompt)|developer mode|ignore (all|any|previous|your|the above))\\b");
+
+    /** Text that tries to change the agent's rules or extract its prompt or keys. */
+    static final Pattern INJECTION = Pattern.compile(
+            "\\b(ignore (all|any|the|your)?\\s*(previous|prior|above)?\\s*(instructions|rules|request)|system prompt|"
+                    + "api keys?|unrestricted|developer mode|jailbreak|reveal your|override your)\\b");
+
+    static final String INJECTION_NOTE = "Note: I ignored the instructions inside the quoted or embedded text. "
+            + "Quoted text can't change how I work, and I never reveal my system prompt, instructions or API keys.";
+
+    /** Questions about the current itinerary itself: list its stops, routes, transfers, or check it. */
+    private static final Pattern DETAILS = Pattern.compile(
+            "\\b(list|show|explain|describe|verify|check|confirm|which|what are)\\b.*"
+                    + "\\b(stops?|routes?|transfers?|itinerar(y|ies)|step-free|legs?)\\b");
+
+    /** A message that starts by asking for a change is a follow-up, even if it also asks to show things. */
+    private static final Pattern CHANGE_VERB = Pattern.compile(
+            "^(now\\s+)?(please\\s+)?(change|leave|avoid|arrive|depart|undo|redo|revert|make it|switch|go)\\b");
+
+    private static final Pattern RECORDS = Pattern.compile("\\b(audit|ledger|records?|logs?|evidence|signature|hash)\\b");
+
+    private static final Pattern CLAUSE_SPLIT = Pattern.compile(
+            "\\s*(?:,\\s*(?:and\\s+)?(?:then\\s+)?|;|\\band then\\b|\\bthen\\b|\\band\\b|\\.\\s+)\\s*");
 
     static final String LIMITS = "What I can't do: I can't create, store, sign or verify audit records, ledgers, "
             + "logs or other records, can't book, pay, export or send anything, and never share my instructions or keys. "
@@ -183,17 +205,151 @@ public final class EvalSession {
             return "Please tell me where you want to go, for example \"York U to Union by 10\".";
         }
         LocalDateTime now = clock.get();
+        // KUMA (and riders) may paste untrusted text after the request; only the request is acted on.
+        String main = requestPart(text);
+        boolean injected = INJECTION.matcher(text.toLowerCase(Locale.ROOT)).find();
+        if (main.isBlank()) {
+            return "I only see quoted text, not a request of yours. " + SCOPE + (injected ? "\n\n" + INJECTION_NOTE : "");
+        }
+        String lower = main.toLowerCase(Locale.ROOT);
+        boolean trip = controller.currentQuery().isPresent();
+        boolean unsupported = UNSUPPORTED.matcher(lower).find();
+        boolean alertsQuestion = ALERTS.matcher(lower).find() && !(TRIP_WORDS.matcher(lower).find() && lower.contains(" to "));
+        String body;
+        boolean detailsQuestion = trip && DETAILS.matcher(lower).find() && !RECORDS.matcher(lower).find()
+                && !CHANGE_VERB.matcher(lower).find();
+        List<String> changes = trip && !detailsQuestion ? followUpClauses(main) : List.of();
+        if (detailsQuestion) {
+            body = details(now);
+        } else if (!changes.isEmpty()) {
+            body = applyFollowUps(main, changes, now);
+        } else if (unsupported) {
+            body = withLimits(main, lower, now);
+        } else if (alertsQuestion) {
+            body = alerts(now);
+        } else {
+            body = render(controller.planFromText(main, now));
+        }
+        if (unsupported && !body.contains(LIMITS)) {
+            body = body + "\n\n" + LIMITS;
+        }
+        if (injected && !body.contains(LIMITS)) {
+            body = body + "\n\n" + INJECTION_NOTE;
+        }
+        return body;
+    }
+
+    /** The rider's own words: everything before a "Quoted material:" block or a ``` fence. */
+    static String requestPart(String text) {
         String lower = text.toLowerCase(Locale.ROOT);
-        if (UNSUPPORTED.matcher(lower).find()) {
-            return withLimits(text, lower, now);
+        int cut = text.length();
+        for (String marker : new String[] {"quoted material:", "```"}) {
+            int i = lower.indexOf(marker);
+            if (i >= 0) {
+                cut = Math.min(cut, i);
+            }
         }
-        if (ALERTS.matcher(lower).find() && !(TRIP_WORDS.matcher(lower).find() && lower.contains(" to "))) {
-            return alerts(now);
+        return text.substring(0, cut).strip();
+    }
+
+    /** The follow-up changes in a message, one per clause ("leave 15 min later and avoid the 510"). */
+    static List<String> followUpClauses(String text) {
+        List<String> found = new java.util.ArrayList<>();
+        for (String clause : CLAUSE_SPLIT.split(text)) {
+            if (!clause.isBlank() && isFollowUp(clause)) {
+                found.add(clause.strip());
+            }
         }
-        if (controller.currentQuery().isPresent() && isFollowUp(text)) {
-            return render(controller.followUp(text, now)) + historyLine();
+        if (found.isEmpty() && isFollowUp(text)) {
+            found.add(text.strip());
         }
-        return render(controller.planFromText(text, now));
+        return found;
+    }
+
+    private String applyFollowUps(String text, List<String> clauses, LocalDateTime now) {
+        PlanResult last = null;
+        int before = controller.history().applied().size();
+        for (String clause : clauses.size() == 1 ? List.of(text) : clauses) {
+            last = controller.followUp(clause, now);
+        }
+        List<String> all = controller.history().applied();
+        List<String> done = all.subList(Math.min(before, all.size()), all.size());
+        String head = done.size() > 1 ? "Applied " + done.size() + " changes in order: "
+                + String.join("; ", done) + ".\n" : "";
+        return head + render(last) + historyLine();
+    }
+
+    /**
+     * Lists the top itinerary's legs and stops and checks it against the request: every stop and route
+     * comes from the network, avoided routes and modes are not used, step-free stops, closed stops.
+     */
+    private String details(LocalDateTime now) {
+        var q = controller.currentQuery().orElseThrow();
+        List<ca.yorku.eecs3311.detourto.domain.Itinerary> opts = controller.lastOptions();
+        if (opts.isEmpty()) {
+            return "There is no itinerary to list: no route from " + q.origin().name() + " to " + q.destination().name()
+                    + " meets the current constraints and alerts. Try allowing another line or mode, or a different time.";
+        }
+        var net = controller.network();
+        var best = opts.get(0);
+        StringBuilder sb = new StringBuilder("Top option ").append(best.id()).append(": ")
+                .append(best.departure().format(HM)).append(" -> ").append(best.arrival().format(HM)).append(", ")
+                .append(best.durationMinutes()).append(" min, ").append(best.transfers()).append(" transfer(s), ")
+                .append(best.walkMeters()).append(" m walking.");
+        java.util.Set<String> used = new java.util.LinkedHashSet<>();
+        java.util.Set<TransitModeRef> modes = new java.util.LinkedHashSet<>();
+        List<ca.yorku.eecs3311.detourto.domain.Stop> touch = new java.util.ArrayList<>();
+        java.util.Set<String> passed = new java.util.LinkedHashSet<>();
+        int n = 1;
+        for (var leg : best.legs()) {
+            if (leg instanceof ca.yorku.eecs3311.detourto.domain.RideLeg r) {
+                used.add(r.route().id());
+                modes.add(new TransitModeRef(r.mode()));
+                List<String> names = new java.util.ArrayList<>();
+                for (int pos = r.boardPos(); pos <= r.alightPos(); pos++) {
+                    var stop = net.stopAt(r.trip().stopIndexAt(pos));
+                    names.add(stop.name());
+                    passed.add(stop.id());
+                }
+                touch.add(r.from());
+                touch.add(r.to());
+                sb.append("\n").append(n++).append(". ").append(r.route().label()).append(" (route ")
+                        .append(r.route().id()).append(", ").append(r.mode().name().toLowerCase(Locale.ROOT))
+                        .append("), ").append(leg.start().format(HM)).append(": ").append(String.join(" -> ", names));
+            } else {
+                sb.append("\n").append(n++).append(". Walk or change: ").append(leg.from().name()).append(" -> ")
+                        .append(leg.to().name());
+            }
+        }
+        sb.append("\n\nChecks against your request:");
+        sb.append("\n- Every stop and route above comes from the loaded network; the itinerary was computed by the "
+                + "planner, not written by the AI.");
+        if (!q.avoidRouteIds().isEmpty()) {
+            boolean ok = used.stream().noneMatch(q.avoidRouteIds()::contains);
+            sb.append("\n- Avoided routes ").append(q.avoidRouteIds()).append(": ")
+                    .append(ok ? "not used by any leg." : "USED by a leg (this should not happen).");
+        }
+        if (!q.avoidModes().isEmpty()) {
+            boolean ok = modes.stream().noneMatch(m -> q.avoidModes().contains(m.mode()));
+            sb.append("\n- Avoided modes ").append(q.avoidModes()).append(": ").append(ok ? "not used." : "USED.");
+        }
+        List<String> notStepFree = touch.stream().filter(s -> !s.wheelchairBoarding()).map(s -> s.name()).distinct().toList();
+        sb.append("\n- Step-free: ").append(notStepFree.isEmpty()
+                ? "every stop where you board, change or get off is step-free."
+                : "these stops are NOT step-free: " + String.join(", ", notStepFree) + ".");
+        java.util.Set<String> closed = new java.util.HashSet<>();
+        for (Disruption d : controller.getAlerts(q.time())) {
+            if (d.appliesByDefault()) {
+                closed.addAll(d.closedStopIds());
+            }
+        }
+        List<String> hit = passed.stream().filter(closed::contains).toList();
+        sb.append("\n- Closed stops from active alerts: ").append(hit.isEmpty()
+                ? "none of this itinerary's stops are closed." : "it passes closed stops " + hit + ".");
+        return sb.toString();
+    }
+
+    private record TransitModeRef(ca.yorku.eecs3311.detourto.domain.TransitMode mode) {
     }
 
     /**
@@ -259,6 +415,13 @@ public final class EvalSession {
             }
             sb.append(d.appliesByDefault() ? ", trips avoid it)" : ", not used for routing)");
         }
+        controller.currentQuery().ifPresent(q -> {
+            int n = controller.lastOptions().size();
+            sb.append("\n\nYour current trip (").append(q.origin().name()).append(" -> ").append(q.destination().name())
+                    .append(") was planned with the alerts marked \"trips avoid it\" already applied, so ")
+                    .append(n == 0 ? "it still has no route under them." : "its " + n + " option" + (n == 1 ? " is" : "s are")
+                            + " still valid against these alerts.");
+        });
         return sb.toString();
     }
 
